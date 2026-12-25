@@ -420,7 +420,8 @@
     $('taper').replaceChildren(...taper.rows.filter(t => t.start < end).map(t => {
       const row = document.createElement('div');
       row.style.fontSize = t.font + 'px';
-      row.style.lineHeight = t.line + 'px';
+      row.style.lineHeight = row.style.height = t.line + 'px';
+      row.style.top = t.top + 'px'; // placed exactly, so rounding can't add up
       // Fade from the text color to a softer gray as the rows get tiny.
       const fade = Math.min(1, Math.max(0, (18 - t.font) / 14));
       row.style.color = `color-mix(in srgb, var(--soft) ${Math.round(fade * 100)}%, var(--ink))`;

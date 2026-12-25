@@ -79,6 +79,7 @@ canvas:active { cursor: grabbing }
   font-weight: 600;
   font-variant-ligatures: none;
 }
+#taper div { position: absolute; left: 16px }
 #taper.zoomed { border-color: #46363f }
 #taper.zoomed div + div { display: none }
 mark { background: var(--hit); color: #0f0a0f }

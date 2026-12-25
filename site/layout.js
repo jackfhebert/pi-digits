@@ -23,12 +23,13 @@ class Taper {
     while (size >= SMALLEST || !this.rows.length) {
       const chars = Math.floor(width / (size * advance) + 1e-6);
       const font = width / (chars * advance); // fill the row exactly
+      const line = Math.round(font * LINE);   // whole pixels, since iPhones round them
       // The first row gives up one place to the decimal point.
       const count = chars - (this.rows.length ? 0 : 1);
-      this.rows.push({ start: this.count, count, font, chars, top: this.height, line: font * LINE });
+      this.rows.push({ start: this.count, count, font, chars, top: this.height, line });
       this.count += count;
       if (font >= READABLE) this.readable = this.count;
-      this.height += font * LINE;
+      this.height += line;
       size *= SHRINK;
     }
   }
