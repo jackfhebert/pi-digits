@@ -48,7 +48,7 @@ async function main() {
   // The other numbers, each checked by a simpler route, in two batches.
   const n = 50000, one = 10n ** BigInt(n);
   const got = [];
-  for (let which = 1; which <= 5; which++) {
+  for (let which = 1; which <= 6; which++) {
     const engine = await load();
     const early = compute(engine, n / 2, which);
     got[which] = compute(engine, n, which);
@@ -63,9 +63,12 @@ async function main() {
   const twice = 2n * BigInt(got[3]) - one; // sqrt 5, give or take one rounding
   assert(isRoot(twice, 5n * one * one) || isRoot(twice + 1n, 5n * one * one), 'golden ratio');
   assert.equal(got[4], (22n * one / 7n).toString(), '22/7');
+  let gaps = '0';
+  for (let k = 1; gaps.length <= n; k++) gaps += '1' + '0'.repeat(k);
+  assert.equal(got[5], gaps.slice(0, n + 1), 'growing gaps');
   let count = '0';
   for (let k = 1; count.length <= n; k++) count += k;
-  assert.equal(got[5], count.slice(0, n + 1), 'counting number');
+  assert.equal(got[6], count.slice(0, n + 1), 'counting number');
   console.log('Other numbers: ok');
 
   const digits = new Digits(), search = new Search(digits);
@@ -92,9 +95,9 @@ async function main() {
     let next = 0;
     for (const row of taper.rows) { assert.equal(row.start, next); next += row.count; }
     assert.equal(next, taper.count);
-    const layout = new Layout({ cols: Math.floor(w / 7.2), rows: 10, aspect: w / (h - taper.height), start: next });
-    layout.grow(2e8);
-    assert(layout.strips.length <= 64, 'too many strips for the graphics code');
+    const layout = new Layout({ width: w, height: h - taper.height, size: 12, start: next });
+    layout.fit(2e8);
+    assert(layout.place(2e8 - 1).row * layout.scale < h, 'digits run off the screen');
     for (let i = next; i < 2e8; i = Math.ceil(i * 1.01 + 1)) {
       const { col, row } = layout.place(i);
       assert.equal(layout.digitAt(col, row), i);

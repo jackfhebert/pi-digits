@@ -1,13 +1,22 @@
-// The numbers on offer, in the order the engine knows them.
+// The numbers on offer, in the order the engine knows them. `idea` is the line
+// above the search box. Pi's says "might" because nobody has proved it.
 'use strict';
 
 const NUMBERS = [
-  { label: 'π', title: 'Digits of pi', name: 'pi' },
-  { label: 'e', title: 'Digits of e', name: 'e' },
-  { label: '√2', title: 'Digits of √2', name: 'the square root of 2' },
-  { label: 'φ', title: 'Golden ratio', name: 'the golden ratio' },
-  { label: '22/7', title: 'Digits of 22/7', name: '22/7', repeats: true },
-  { label: '123…', title: 'Counting number', name: 'the counting number', counts: true },
+  { label: 'π', long: 'Pi', title: 'Digits of pi',
+    idea: 'Pi never ends and its digits look random, so it might contain any number.' },
+  { label: 'e', long: 'e', title: 'Digits of e',
+    idea: 'e is behind things that grow, like money in a bank. It never repeats either.' },
+  { label: '√2', long: '√2', title: 'Digits of √2',
+    idea: '√2 is corner to corner across a square with sides of 1. It never repeats either.' },
+  { label: 'φ', long: 'Golden ratio', title: 'Golden ratio',
+    idea: 'Divide a Fibonacci number by the one before to get close to this. It never repeats.' },
+  { label: '22/7', long: '22/7', title: 'Digits of 22/7', repeats: true,
+    idea: '22/7 goes on forever too, but it repeats. Most numbers never show up.' },
+  { label: '101…', long: 'Growing gaps', title: 'Growing gaps', gaps: true,
+    idea: 'This never repeats, but it only uses 0 and 1. Try finding a 7.' },
+  { label: '123…', long: 'Counting', title: 'Counting number', counts: true,
+    idea: 'This lists every whole number in order, so yours is in here somewhere.' },
 ];
 
 const comma = n => n.toLocaleString('en-US');
@@ -21,27 +30,28 @@ function chance(x) {
 // Can this ever appear in 3.142857142857...?
 const in22over7 = q => ('3' + '142857'.repeat(5)).includes(q);
 
-// The line of text next to the search box.
-function describe({ number, query: q, count, selected, places, finished }) {
+// Can this ever appear in 0.101001000100001...? Searches are at most 20 digits
+// long, so gaps of up to 22 zeros cover every case.
+const GAPS = '0' + Array.from({ length: 22 }, (_, k) => '1' + '0'.repeat(k + 1)).join('');
+const inGaps = q => GAPS.includes(q);
+
+// The answer under the search box: a bold part and a quieter explanation.
+function describe({ number, query: q, count, selected, places, expected, finished }) {
+  const digits = `${comma(places)} digits`;
   if (!q) {
-    if (finished) return `This device made it to ${comma(places)} digits.`;
-    if (number.repeats) return '22/7 is close to pi, but its digits repeat 142857 forever.';
-    if (number.counts) return 'Every whole number written in a row: 1, 2, 3, 4 and so on.';
-    return `Type a birthday or any number to find it in ${number.name}.`;
+    return [digits, finished ? 'That is as far as this device goes.'
+      : number.gaps ? 'and counting.' : 'and counting. Try finding your birthday.'];
   }
   if (count) {
-    const which = selected >= 0 ? `Match ${comma(selected + 1)} of ${comma(count)}. `
-      : `${comma(count)} ${count === 1 ? 'match' : 'matches'}. `;
-    return which + `Pure chance would give ${chance(places / 10 ** q.length)}.`;
+    const matches = `${comma(count)} ${count === 1 ? 'match' : 'matches'}`;
+    return [selected >= 0 ? `${comma(selected + 1)} of ${matches}` : matches,
+      `in ${digits}. Chance predicts ${chance(expected)}.`];
   }
-  if (number.repeats && !in22over7(q)) {
-    return `No ${q}, and there never will be. 22/7 only repeats 142857.`;
-  }
-  if (number.counts) {
-    return `No ${q} ${finished ? `in ${comma(places)} digits` : 'yet'}, but it has to turn up. This number counts through them all.`;
-  }
-  const odds = `On average it takes ${comma(10 ** q.length)} digits to find one.`;
-  return finished ? `No ${q} in ${comma(places)} digits. ${odds}` : `No ${q} yet, still looking. ${odds}`;
+  if (number.repeats && !in22over7(q)) return ['Never', '22/7 only repeats 142857.'];
+  if (number.gaps && !inGaps(q)) return ['Never', 'It is only 1s, with longer and longer gaps of 0s.'];
+  const none = finished ? 'No matches' : 'Not yet';
+  if (number.counts) return [none, `in ${digits}, but it has to turn up.`];
+  return [none, `in ${digits}. It takes about ${comma(10 ** q.length)} to find one.`];
 }
 
 if (typeof module !== 'undefined') module.exports = { NUMBERS, describe };

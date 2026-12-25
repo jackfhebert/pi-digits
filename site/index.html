@@ -7,24 +7,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Mono:wght@600&display=swap">
 <link rel="stylesheet" href="style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141013'/%3E%3Cpath d='M7 11h18M13 11v13M20 11v13' stroke='%2340ffd0' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141013'/%3E%3Cpath d='M7 11h18M13 11v13M20 11v13' stroke='%23ff5fae' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
 <header>
-  <div class="top">
-    <h1 id="title">Digits of pi</h1>
-    <div id="numbers" role="group" aria-label="Choose a number"></div>
-    <p id="count">Starting…</p>
-  </div>
-  <div class="bottom">
-    <form id="find">
-      <input id="q" type="text" inputmode="numeric" maxlength="20" autocomplete="off"
-             placeholder="Search for a number" aria-label="Search for a number in the digits">
-      <button type="button" id="prev" aria-label="Previous match" disabled>←</button>
-      <button type="submit" id="next" aria-label="Next match" disabled>→</button>
-    </form>
-    <p id="status" role="status"></p>
-  </div>
+  <h1 id="title">Digits of pi</h1>
+  <nav id="numbers" aria-label="Choose a number"></nav>
+  <p id="idea"></p>
+  <form id="find">
+    <input id="q" type="text" inputmode="numeric" maxlength="20" autocomplete="off"
+           placeholder="Find a number" aria-label="Find a number in the digits">
+    <button type="button" id="prev" aria-label="Previous match" hidden>←</button>
+    <button type="submit" id="next" aria-label="Next match" hidden>→</button>
+  </form>
+  <p id="status"><strong id="main">Starting…</strong> <span id="detail"></span></p>
 </header>
 <main>
   <canvas id="view" aria-label="The digits. Drag to move, scroll or pinch to zoom."></canvas>

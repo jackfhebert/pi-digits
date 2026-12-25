@@ -13,7 +13,7 @@
 #define DIGITS_PER_TERM 14.181647462725477
 #define GUARD 20 // extra digits computed and thrown away, to absorb rounding
 
-enum { PI, E, SQRT2, PHI, TWENTY_TWO_SEVENTHS, COUNTING };
+enum { PI, E, SQRT2, PHI, TWENTY_TWO_SEVENTHS, GAPS, COUNTING };
 
 static mpz_t P, Q, T; // running sums for pi (all three) and e (P and Q)
 static unsigned long terms = 0;
@@ -180,6 +180,12 @@ static void write_22_7(unsigned long places) {
   for (unsigned long i = 0; i < places; i++) text[i + 1] = "142857"[i % 6];
 }
 
+// 0.101001000100001..., where each gap has one more zero than the last.
+static void write_gaps(unsigned long places) {
+  memset(text, '0', places + 1);
+  for (unsigned long at = 1, gap = 1; at <= places; at += ++gap) text[at] = '1';
+}
+
 // 0.123456789101112...
 static void write_counting(unsigned long places) {
   text[0] = '0';
@@ -210,6 +216,7 @@ char *number_digits(int which, unsigned long places) {
   text = malloc(places + GUARD + 3);
   if (!text) abort();
   if (which == TWENTY_TWO_SEVENTHS) write_22_7(places);
+  else if (which == GAPS) write_gaps(places);
   else if (which == COUNTING) write_counting(places);
   else mpz_get_str(text, 10, x);
   mpz_clear(x);

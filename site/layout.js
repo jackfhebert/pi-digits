@@ -3,9 +3,9 @@
 // Taper: the first digits stay at the top of the screen for good, huge at first
 // and smaller on each row, so they can be read and learned.
 //
-// Layout: every digit after that gets a permanent spot on a plane, so matches
-// stay put as the view pulls back. New digits go into strips added to the right
-// side or the bottom, whichever keeps the picture closest to the space it has.
+// Layout: every digit after that carries on in rows of the same full width.
+// When the rows reach the bottom of the screen the digits get a little smaller
+// and re-wrap, so the block always spans the whole width.
 'use strict';
 
 const CELL_W = 0.6; // a digit's width, where its height is 1
@@ -32,56 +32,33 @@ class Taper {
 }
 
 class Layout {
-  // cols and rows: the first block. aspect: width over height of the space.
-  // start: the first digit on the plane.
-  constructor({ cols, rows, aspect, start }) {
-    this.aspect = aspect / CELL_W; // columns per row that would match the space
-    this.strips = [{ x: 0, y: 0, w: cols, h: rows, start }];
-    this.total = start + cols * rows; // every digit up to here has a spot
-    this.w = cols;
-    this.h = rows;
+  // width and height: the space to fill, in pixels. size: the height of a digit
+  // to begin with. start: the first digit after the taper.
+  constructor({ width, height, size, start }) {
+    Object.assign(this, { width, height, start });
+    this.cols = Math.floor(width / (size * CELL_W));
   }
 
-  // Make room for n digits.
-  grow(n) {
-    while (this.total < n) {
-      const right = this.w / this.h < this.aspect;
-      const strip = right
-        ? { x: this.w, y: 0, w: Math.ceil(this.w * 0.4), h: this.h, start: this.total }
-        : { x: 0, y: this.h, w: this.w, h: Math.ceil(this.h * 0.4), start: this.total };
-      if (right) this.w += strip.w; else this.h += strip.h;
-      this.total += strip.w * strip.h;
-      this.strips.push(strip);
-    }
-  }
+  // Pixels per digit height when the rows span the full width.
+  get scale() { return this.width / (this.cols * CELL_W); }
 
-  // Size of the area that n digits cover, in columns and rows.
-  bounds(n) {
-    let w = 0, h = 0;
-    for (const s of this.strips) {
-      if (s.start >= n) break;
-      w = Math.max(w, s.x + s.w);
-      h = Math.max(h, s.y + Math.min(s.h, Math.ceil((n - s.start) / s.w)));
+  // Shrink until n digits fit.
+  fit(n) {
+    while (Math.ceil((n - this.start) / this.cols) * this.scale > this.height) {
+      this.cols = Math.ceil(this.cols * 1.1);
     }
-    return { w, h };
   }
 
   // Column and row of digit i.
   place(i) {
-    let s = this.strips[0];
-    for (const t of this.strips) if (t.start <= i) s = t;
-    const n = i - s.start;
-    return { col: s.x + n % s.w, row: s.y + Math.floor(n / s.w) };
+    const n = i - this.start;
+    return { col: n % this.cols, row: Math.floor(n / this.cols) };
   }
 
   // Digit at a column and row, or -1.
   digitAt(col, row) {
-    for (const s of this.strips) {
-      if (col >= s.x && col < s.x + s.w && row >= s.y && row < s.y + s.h) {
-        return s.start + (row - s.y) * s.w + (col - s.x);
-      }
-    }
-    return -1;
+    if (col < 0 || col >= this.cols || row < 0) return -1;
+    return this.start + row * this.cols + col;
   }
 }
 

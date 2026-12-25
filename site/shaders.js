@@ -2,7 +2,6 @@
 'use strict';
 
 const MAX_PAGES = 12;  // pages of 16.7 million digits
-const MAX_STRIPS = 64;
 
 const COMMON = `#version 300 es
 precision highp float;
@@ -10,9 +9,8 @@ precision highp int;
 uniform vec2 uCam;      // plane position at the middle of the screen
 uniform vec2 uRes;      // screen size in pixels
 uniform float uScale;   // pixels per digit height
-uniform int uStrips;
-uniform ivec4 uStrip[${MAX_STRIPS}]; // x, y, width, height
-uniform uint uStart[${MAX_STRIPS}];  // first digit in each strip
+uniform int uCols;      // digits per row
+uniform uint uStart;    // the first digit on the plane
 uniform int uLen;       // digits in the search
 const float CW = 0.6;
 `;
@@ -33,7 +31,7 @@ ${pages.map(p => `uniform usampler2D uPage${p};`).join('\n')}
 out vec4 color;
 
 const vec3 BG = vec3(.078, .063, .075);
-const vec3 HIT = vec3(.25, 1., .82);
+uniform vec3 uHit;      // match color, from --hit in style.css
 
 uint digit(uint i) {
   ivec2 at = ivec2(int(i & 4095u), int((i >> 12) & 4095u));
@@ -45,15 +43,9 @@ uint digit(uint i) {
 // Which digit is at this spot? False if there is none yet.
 bool find(vec2 at, out uint i) {
   ivec2 c = ivec2(floor(at / vec2(CW, 1.)));
-  for (int s = 0; s < uStrips; s++) {
-    ivec4 r = uStrip[s];
-    ivec2 d = c - r.xy;
-    if (d.x >= 0 && d.y >= 0 && d.x < r.z && d.y < r.w) {
-      i = uStart[s] + uint(d.y) * uint(r.z) + uint(d.x);
-      return i < uShown;
-    }
-  }
-  return false;
+  if (c.x < 0 || c.x >= uCols || c.y < 0) return false;
+  i = uStart + uint(c.y) * uint(uCols) + uint(c.x);
+  return i < uShown;
 }
 
 bool inMatch(uint i) {
@@ -70,7 +62,7 @@ bool inMatch(uint i) {
   return false;
 }
 
-vec3 shade(uint d) { return mix(BG, vec3(.62, .57, .60), .12 + .88 * float(d) / 9.); }
+vec3 shade(uint d) { return mix(BG, vec3(.52, .49, .51), .12 + .88 * float(d) / 9.); }
 
 void main() {
   vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
@@ -92,13 +84,17 @@ void main() {
   uint d = digit(i);
   bool chosen = uSel >= 0 && i >= uint(uSel) && i < uint(uSel + uLen);
   bool lit = chosen || inMatch(i);
-  vec3 paper = chosen ? vec3(1) : lit ? HIT : BG;
+  vec3 paper = lit ? uHit : BG;
   vec3 ink = lit ? vec3(.06, .04, .06) : mix(vec3(.66, .61, .64), vec3(.96, .93, .94), float(d) / 9.);
 
   vec2 cell = at / vec2(CW, 1.);
   vec2 uv = cell - floor(cell);
   float lod = max(0., log2(320. / uScale));
   float cover = textureLod(uGlyphs, vec2((float(d) + uv.x) / 10., uv.y), lod).r;
+  if (chosen) { // a white frame around the selected match
+    bool ends = (i == uint(uSel) && uv.x < .09) || (i == uint(uSel + uLen - 1) && uv.x > .91);
+    if (ends || uv.y < .055 || uv.y > .945) { paper = vec3(1); cover = 0.; }
+  }
   vec3 dot = lit ? paper : shade(d);
   color = vec4(mix(dot, mix(paper, ink, cover), smoothstep(5., 10., uScale)), 1);
 }`;
@@ -109,11 +105,9 @@ uniform float uSize;
 void main() {
   gl_PointSize = 1.;
   gl_Position = vec4(2, 2, 0, 1); // off screen: this digit is not on the plane
-  if (aDigit < uStart[0]) return;
-  int s = 0;
-  for (int k = 1; k < uStrips; k++) if (aDigit >= uStart[k]) s = k;
-  uint n = aDigit - uStart[s], w = uint(uStrip[s].z);
-  vec2 c = vec2(uStrip[s].xy) + vec2(float(n % w) + float(uLen) * .5, float(n / w) + .5);
+  if (aDigit < uStart) return;
+  uint n = aDigit - uStart, w = uint(uCols);
+  vec2 c = vec2(float(n % w) + float(uLen) * .5, float(n / w) + .5);
   vec2 p = (c * vec2(CW, 1.) - uCam) * uScale / uRes * 2.;
   gl_Position = vec4(p.x, -p.y, 0, 1);
   gl_PointSize = uSize;

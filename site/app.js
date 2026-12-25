@@ -9,7 +9,10 @@
   // Phones close a page that uses too much memory, without warning, so stop
   // before that. Elsewhere the ceiling is what the graphics code can hold.
   const LIMIT = touch ? 32e6 : 200e6;
-  const HIT = [0.25, 1, 0.82], WHITE = [1, 1, 1];
+  const WHITE = [1, 1, 1];
+  // The match color is set once, as --hit in style.css (written #rrggbb).
+  const HIT = getComputedStyle(document.documentElement).getPropertyValue('--hit')
+    .match(/[0-9a-f]{2}/gi).map(h => parseInt(h, 16) / 255);
 
   let which = 0;           // index into NUMBERS
   let digits, search, worker;
@@ -63,8 +66,9 @@
     askForMore();
 
     $('title').textContent = NUMBERS[n].title;
+    $('idea').textContent = NUMBERS[n].idea;
+    steady = false;
     [...$('numbers').children].forEach((b, k) => b.setAttribute('aria-pressed', k === n));
-    try { sessionStorage.setItem('number', n); } catch {}
     setQuery();
     wake();
   }
@@ -95,21 +99,21 @@
     const wide = width - EDGE * 2;
     taper = new Taper(wide, height, advance);
     taperKey = '';
-    $('taper').style.height = taper.height + 'px';
-    // The plane carries on at about the size where the taper stops.
-    const cols = Math.floor(wide / (12 * CELL_W));
-    const room = height - taper.height;
-    const rows = Math.max(1, Math.floor(room / (wide / (cols * CELL_W))));
-    layout = new Layout({ cols, rows, aspect: wide / room, start: taper.count });
-    layout.grow(shown);
+    // The rows below carry on at about the size where the taper stops.
+    layout = new Layout({ width: wide, height: height - taper.height - 12, size: 12, start: taper.count });
+    layout.fit(shown);
+    cam.scale = 0;
   }
 
-  // Every digit in view: the plane fills the space under the taper.
+  // Every digit in view: full-width rows, starting right under the taper.
   function fitAll() {
-    const { w, h } = layout.bounds(Math.max(shown, taper.count + 1));
-    const scale = Math.min((width - EDGE * 2) / (w * CELL_W), (height - taper.height - 8) / h);
-    return { x: w * CELL_W / 2, y: (height / 2 - taper.height) / scale, scale };
+    const { scale } = layout;
+    return { x: layout.cols * CELL_W / 2, y: (height / 2 - taper.height) / scale, scale };
   }
+
+  // How much of the top the big digits use: all their rows, or just the first
+  // while zoomed in, so there is always something familiar on screen.
+  const topSpace = () => (follow ? taper.height : taper.rows[0].line);
 
   // Returns true while still moving.
   function moveCamera(dt) {
@@ -149,9 +153,15 @@
     const { col, row } = layout.place(search.hit(k));
     const len = search.query.length;
     follow = false;
+    const scale = Math.min(48, width * 0.5 / (len * CELL_W));
+    // Centre the match under the big digits, without running past the edges.
+    const half = width / 2 / scale - EDGE / scale, across = layout.cols * CELL_W;
+    const middle = (height / 2 - topSpace()) / scale; // from the space's top to the camera
+    const x = (col + len / 2) * CELL_W;
     goal = {
-      x: (col + len / 2) * CELL_W, y: row + 0.5,
-      scale: Math.min(48, width * 0.5 / (len * CELL_W)),
+      x: across < half * 2 ? across / 2 : Math.min(across - half, Math.max(half, x)),
+      y: Math.max(middle, row + 0.5 - topSpace() / 2 / scale),
+      scale,
     };
     wake();
   }
@@ -165,7 +175,7 @@
   // Select the match nearest a tap, if there is one within a fingertip.
   function tap(px, py) {
     if (!search.query) return;
-    if (follow && py < taper.height) {
+    if (py < topSpace()) {
       const row = taper.rows.find(t => py < t.top + t.line);
       const col = Math.floor((px - EDGE) / (width - EDGE * 2) * row.chars);
       const i = row.start + (row.start || col < 1 ? col : col - 1);
@@ -295,14 +305,11 @@
 
   function setCommon(prog) {
     gl.useProgram(prog.p);
-    const { strips } = layout, boxes = [], starts = [];
-    for (const s of strips) { boxes.push(s.x, s.y, s.w, s.h); starts.push(s.start); }
     gl.uniform2f(prog.u('uCam'), cam.x, cam.y);
     gl.uniform2f(prog.u('uRes'), canvas.width, canvas.height);
     gl.uniform1f(prog.u('uScale'), cam.scale * dpr);
-    gl.uniform1i(prog.u('uStrips'), strips.length);
-    gl.uniform4iv(prog.u('uStrip'), boxes);
-    gl.uniform1uiv(prog.u('uStart'), starts);
+    gl.uniform1i(prog.u('uCols'), layout.cols);
+    gl.uniform1ui(prog.u('uStart'), layout.start);
     gl.uniform1i(prog.u('uLen'), search.query.length);
   }
 
@@ -332,16 +339,15 @@
     uploadDigits();
     uploadHits();
     gl.viewport(0, 0, canvas.width, canvas.height);
-    // Keep clear of the big digits while they are showing.
+    // Keep clear of the big digits.
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0.078, 0.063, 0.075, 1); // the page's background
     gl.clear(gl.COLOR_BUFFER_BIT);
-    if (follow) {
-      gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(0, 0, canvas.width, Math.max(0, canvas.height - Math.ceil(taper.height * dpr)));
-    }
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, 0, canvas.width, Math.max(0, canvas.height - Math.ceil(topSpace() * dpr)));
     gl.disable(gl.BLEND);
     setCommon(paint);
+    gl.uniform3f(paint.u('uHit'), ...HIT);
     gl.uniform1ui(paint.u('uShown'), shown);
     gl.uniform1i(paint.u('uSel'), selected < 0 ? -1 : search.hit(selected));
     if (search.wanted.length) gl.uniform1uiv(paint.u('uQuery'), Uint32Array.from(search.wanted));
@@ -373,7 +379,9 @@
   let taperKey = '';
 
   function drawTaper() {
-    $('taper').classList.toggle('away', !follow);
+    $('taper').classList.toggle('zoomed', !follow);
+    $('taper').style.height = topSpace() + 'px';
+    $('all').style.top = topSpace() + 12 + 'px';
     const len = search.query.length, end = Math.min(shown, taper.count);
     const chosen = selected < 0 ? -1 : search.hit(selected);
     const key = [end, Math.min(shown, taper.count + len), search.version, chosen].join();
@@ -409,19 +417,42 @@
   }
 
   // ---- Words --------------------------------------------------------------
+  // The numbers on display hold still, then glide to new values every few
+  // seconds. They keep up live for the first digits and right after a search.
+  const EVERY = 3000, GLIDE = 1200;
+  let steady = false;      // false until the current search has caught up
+  const told = { from: 0, to: 0, places: 0, count: 0, at: 0 };
+
+  function refreshNumbers(now) {
+    const places = Math.max(0, shown - 1), { count } = search;
+    const live = !steady || calm || places < 300 || shown === digits.length || (count && !told.count);
+    if (live) {
+      Object.assign(told, { from: places, to: places, places, count, at: now });
+      steady = search.caughtUp;
+      return;
+    }
+    if (now - told.at >= EVERY) Object.assign(told, { from: told.places, to: places, count, at: now });
+    const t = Math.min(1, (now - told.at) / GLIDE);
+    told.places = Math.round(told.from + (told.to - told.from) * t * t * (3 - 2 * t));
+  }
+
   function statusText() {
-    if (ended === 'failed') return 'This browser could not start the calculation. Try updating it.';
+    if (ended === 'failed') return ['Could not start', 'Try updating this browser.'];
+    if (!shown) return ['Starting…', ''];
     return describe({
-      number: NUMBERS[which], query: search.query, count: search.count, selected,
-      places: Math.max(0, shown - 1), finished: Boolean(ended) && shown === digits.length,
+      number: NUMBERS[which], query: search.query, selected,
+      count: Math.max(told.count, selected + 1), places: told.places,
+      expected: told.to / 10 ** search.query.length, finished: Boolean(ended) && shown === digits.length,
     });
   }
 
   function drawText() {
+    refreshNumbers(performance.now());
     const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-    set($('count'), shown ? comma(Math.max(0, shown - 1)) + ' digits' : 'Starting…');
-    set($('status'), statusText());
-    $('prev').disabled = $('next').disabled = !search.count;
+    const [main, detail] = statusText();
+    set($('main'), main);
+    set($('detail'), detail);
+    $('prev').hidden = $('next').hidden = !search.count;
     $('all').hidden = follow;
     $('near').hidden = selected < 0;
     if (selected >= 0) {
@@ -441,7 +472,8 @@
   }
 
   // ---- Main loop: sleeps when nothing is happening ------------------------
-  let queued = false, last = 0, lastText = 0;
+  let queued = false, last = 0;
+  let settled = true;      // the whole field is in view and the camera is still
 
   function wake() {
     if (!queued) { queued = true; requestAnimationFrame(frame); }
@@ -461,7 +493,6 @@
     owed -= Math.floor(owed) || 0;
     if (!Number.isFinite(owed)) owed = 0;
     shown += add;
-    layout.grow(shown);
   }
 
   function frame(now) {
@@ -477,11 +508,19 @@
       for (let k = count; k < search.count; k++) pulses.push({ i: search.hit(k), at: now });
     }
     pulses = pulses.filter(p => now - p.at < 1500).slice(-12);
+    if (follow) {
+      // Re-wrapping moves every digit, so jump rather than glide. It waits
+      // while zoomed in, to leave the digits being looked at alone.
+      const before = layout.cols;
+      layout.fit(shown);
+      if (layout.cols !== before && settled) cam.scale = 0;
+    }
     const moving = moveCamera(dt);
+    settled = follow && !moving;
     draw(now);
     drawTaper();
     const busy = shown < digits.length || moving || !search.caughtUp || pulses.length > 0;
-    if (!busy || now - lastText > 100) { drawText(); lastText = now; }
+    drawText();
     if (busy) wake();
   }
 
@@ -509,6 +548,7 @@
     if (text === search.query) return;
     search.set(text);
     search.caughtUp = false;
+    steady = false;
     selected = -1;
     pulses = [];
     follow = true;
@@ -571,17 +611,18 @@
     NUMBERS.forEach((number, n) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = number.label;
+      for (const size of ['short', 'long']) {
+        const text = document.createElement('span');
+        text.className = size;
+        text.textContent = size === 'short' ? number.label : number.long;
+        b.append(text);
+      }
       b.setAttribute('aria-label', number.title);
       b.addEventListener('click', () => { if (n !== which) choose(n); });
       $('numbers').append(b);
     });
-    let start = 0;
-    try {
-      $('q').value = sessionStorage.getItem('q') || '';
-      start = Number(sessionStorage.getItem('number')) || 0;
-    } catch {}
-    choose(NUMBERS[start] ? start : 0);
+    try { $('q').value = sessionStorage.getItem('q') || ''; } catch {}
+    choose(0); // always open on pi
     resize();
     new ResizeObserver(resize).observe(canvas);
     document.fonts?.load('600 40px "Red Hat Mono"', '0123456789')
@@ -589,7 +630,7 @@
   } catch (error) {
     console.error(error);
     worker?.terminate();
-    $('count').textContent = '';
-    $('status').textContent = 'This page needs WebGL 2, which this browser does not offer.';
+    $('main').textContent = 'Could not start';
+    $('detail').textContent = 'This page needs WebGL 2, which this browser does not offer.';
   }
 }
