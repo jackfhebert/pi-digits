@@ -1,0 +1,75 @@
+/* One dark palette for everyone: matches should look like stars. */
+:root {
+  color-scheme: dark;
+  --bg: #141013;
+  --bar: #221a20;
+  --ink: #f3ecef;
+  --soft: #b9aab2;
+  --hit: #40ffd0;
+}
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+html, body { height: 100% }
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font: 600 16px/1.35 "Red Hat Display", system-ui, sans-serif;
+}
+
+header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  background: var(--bar);
+}
+h1 { margin: 0; font-size: 22px; font-weight: 800; white-space: nowrap }
+#count { margin: 0; text-align: right; font-size: 18px; font-variant-numeric: tabular-nums }
+#find { grid-column: 1 / -1; display: flex; gap: 8px }
+#status { grid-column: 1 / -1; margin: 0; min-height: 2.7em; font-size: 15px; color: var(--soft) }
+
+input, button { font: inherit; border: 0; border-radius: 8px; min-height: 44px }
+input {
+  flex: 1;
+  padding: 0 14px;
+  font: 600 20px "Red Hat Mono", ui-monospace, monospace;
+  background: var(--ink);
+  color: #221a20;
+}
+input::placeholder { color: #6d5d66; font: 600 16px "Red Hat Display", system-ui, sans-serif }
+button { min-width: 48px; background: #46363f; color: var(--ink); cursor: pointer }
+button:disabled { opacity: .45; cursor: default }
+:focus-visible { outline: 3px solid var(--hit); outline-offset: 2px }
+
+main { position: relative; flex: 1; min-height: 0 }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab }
+canvas:active { cursor: grabbing }
+#near {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--bar);
+  font: 600 18px/1.4 "Red Hat Mono", ui-monospace, monospace;
+  text-align: center;
+}
+#near small { display: block; font: 600 14px "Red Hat Display", system-ui, sans-serif; color: var(--soft) }
+#near b { color: var(--hit) }
+#all { position: absolute; top: 12px; right: 12px; padding: 0 16px }
+
+@media (min-width: 760px) {
+  header { grid-template-columns: auto minmax(0, 420px) minmax(0, 1fr) auto; gap: 24px; padding-inline: 20px }
+  #find { grid-column: 2; grid-row: 1 }
+  #status { grid-column: 3; grid-row: 1; min-height: 0 }
+  #count { grid-column: 4; font-size: 22px }
+}
