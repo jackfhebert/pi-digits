@@ -39,7 +39,7 @@
     follow = true;
     goal = null;
     cam.scale = 0;
-    if (layout) { layout = new Layout(width / height); layout.grow(6); }
+    if (layout) arrange();
 
     const mine = worker = new Worker('worker.js');
     worker.onmessage = ({ data }) => {
@@ -66,7 +66,6 @@
     [...$('numbers').children].forEach((b, k) => b.setAttribute('aria-pressed', k === n));
     try { sessionStorage.setItem('number', n); } catch {}
     setQuery();
-    drawText();
     wake();
   }
 
@@ -80,15 +79,36 @@
   // ---- Camera -------------------------------------------------------------
   // x and y are the plane position at the middle of the view. scale is in CSS
   // pixels per digit height.
-  let layout, width = 1, height = 1, dpr = 1;
+  const EDGE = 16;         // space at the left and right, as in style.css
+  let layout, taper, width = 1, height = 1, dpr = 1;
   const cam = { x: 0, y: 0, scale: 0 };
   let goal = null;         // where the camera is heading, when not following
   let follow = true;       // keep every digit in view
 
+  // Lay everything out for the current window size.
+  function arrange() {
+    const probe = document.createElement('span');
+    probe.style.fontSize = '100px';
+    probe.textContent = '0123456789';
+    $('taper').replaceChildren(probe);
+    const advance = probe.getBoundingClientRect().width / 1000 || CELL_W;
+    const wide = width - EDGE * 2;
+    taper = new Taper(wide, height, advance);
+    taperKey = '';
+    $('taper').style.height = taper.height + 'px';
+    // The plane carries on at about the size where the taper stops.
+    const cols = Math.floor(wide / (12 * CELL_W));
+    const room = height - taper.height;
+    const rows = Math.max(1, Math.floor(room / (wide / (cols * CELL_W))));
+    layout = new Layout({ cols, rows, aspect: wide / room, start: taper.count });
+    layout.grow(shown);
+  }
+
+  // Every digit in view: the plane fills the space under the taper.
   function fitAll() {
-    const { w, h } = layout.bounds(Math.max(shown, 6));
-    const scale = Math.min(width / (w * CELL_W), height / h) * 0.93;
-    return { x: w * CELL_W / 2, y: h / 2, scale };
+    const { w, h } = layout.bounds(Math.max(shown, taper.count + 1));
+    const scale = Math.min((width - EDGE * 2) / (w * CELL_W), (height - taper.height - 8) / h);
+    return { x: w * CELL_W / 2, y: (height / 2 - taper.height) / scale, scale };
   }
 
   // Returns true while still moving.
@@ -125,6 +145,7 @@
 
   function select(k) {
     selected = k;
+    if (search.hit(k) < taper.count) { follow = true; goal = null; wake(); return; } // already big
     const { col, row } = layout.place(search.hit(k));
     const len = search.query.length;
     follow = false;
@@ -144,6 +165,15 @@
   // Select the match nearest a tap, if there is one within a fingertip.
   function tap(px, py) {
     if (!search.query) return;
+    if (follow && py < taper.height) {
+      const row = taper.rows.find(t => py < t.top + t.line);
+      const col = Math.floor((px - EDGE) / (width - EDGE * 2) * row.chars);
+      const i = row.start + (row.start || col < 1 ? col : col - 1);
+      for (let k = 0; k < search.query.length && k <= i; k++) {
+        if (i - k < search.scanned && search.matches(i - k)) { select(search.indexOf(i - k)); return; }
+      }
+      return;
+    }
     const x = cam.x + (px - width / 2) / cam.scale, y = cam.y + (py - height / 2) / cam.scale;
     const reach = (touch ? 24 : 14) / cam.scale;
     const len = search.query.length;
@@ -302,6 +332,14 @@
     uploadDigits();
     uploadHits();
     gl.viewport(0, 0, canvas.width, canvas.height);
+    // Keep clear of the big digits while they are showing.
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0.078, 0.063, 0.075, 1); // the page's background
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (follow) {
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, 0, canvas.width, Math.max(0, canvas.height - Math.ceil(taper.height * dpr)));
+    }
     gl.disable(gl.BLEND);
     setCommon(paint);
     gl.uniform1ui(paint.u('uShown'), shown);
@@ -329,6 +367,45 @@
       const age = (now - p.at) / 1500;
       drawRing(p.i, 10 + 40 * age, HIT, 1 - age);
     }
+  }
+
+  // ---- The big digits at the top ------------------------------------------
+  let taperKey = '';
+
+  function drawTaper() {
+    $('taper').classList.toggle('away', !follow);
+    const len = search.query.length, end = Math.min(shown, taper.count);
+    const chosen = selected < 0 ? -1 : search.hit(selected);
+    const key = [end, Math.min(shown, taper.count + len), search.version, chosen].join();
+    if (key === taperKey) return;
+    taperKey = key;
+    // 0 for plain, 1 for part of a match, 2 for part of the selected match
+    const paint = new Uint8Array(taper.count + len);
+    for (let i = 0; len && i < end && i + len <= shown; i++) {
+      if (search.matches(i)) for (let k = i; k < i + len; k++) paint[k] = Math.max(paint[k], 1);
+    }
+    if (chosen >= 0) paint.fill(2, chosen, chosen + len);
+
+    $('taper').replaceChildren(...taper.rows.filter(t => t.start < end).map(t => {
+      const row = document.createElement('div');
+      row.style.fontSize = t.font + 'px';
+      row.style.lineHeight = t.line + 'px';
+      const stop = Math.min(end, t.start + t.count);
+      for (let i = t.start; i < stop;) {
+        let j = i + 1;
+        while (j < stop && paint[j] === paint[i]) j++;
+        let text = digits.text(i, j);
+        if (i === 0) text = text[0] + '.' + text.slice(1);
+        if (paint[i]) {
+          const mark = document.createElement('mark');
+          if (paint[i] === 2) mark.className = 'cur';
+          mark.textContent = text;
+          row.append(mark);
+        } else row.append(text);
+        i = j;
+      }
+      return row;
+    }));
   }
 
   // ---- Words --------------------------------------------------------------
@@ -370,12 +447,12 @@
     if (!queued) { queued = true; requestAnimationFrame(frame); }
   }
 
-  // Digits start at a pace you can follow and speed up as they shrink. Later
+  // Digits start at reading pace and speed up as they shrink. Later
   // on, each batch is spread over the time the next one takes to compute.
   function stream(now, dt) {
     const waiting = digits.length - shown;
     if (!waiting) return;
-    const pace = Math.min(1e6, 10 + shown * 0.6);
+    const pace = Math.min(1e6, 4 + shown * 0.4);
     const expected = ended ? 20 : batch.ms * 2.5 / 1000;
     const left = Math.max(0.5, expected * 0.05, expected - (now - batch.at) / 1000);
     const speed = calm ? Infinity : Math.min(pace, waiting / left);
@@ -402,6 +479,7 @@
     pulses = pulses.filter(p => now - p.at < 1500).slice(-12);
     const moving = moveCamera(dt);
     draw(now);
+    drawTaper();
     const busy = shown < digits.length || moving || !search.caughtUp || pulses.length > 0;
     if (!busy || now - lastText > 100) { drawText(); lastText = now; }
     if (busy) wake();
@@ -409,18 +487,16 @@
 
   // ---- Events -------------------------------------------------------------
   function resize() {
-    const oldAspect = width / height;
+    const oldW = width, oldH = height;
     width = canvas.clientWidth || 1;
     height = canvas.clientHeight || 1;
     dpr = Math.min(devicePixelRatio || 1, 3);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
-    // A phone's keyboard changes the height, so only re-lay for a real change.
-    const ratio = width / height / oldAspect;
+    // A phone's keyboard can change the height, so leave things alone then.
     const typing = touch && document.activeElement === $('q');
-    if (!layout || (!typing && (ratio > 1.3 || ratio < 0.77))) {
-      layout = new Layout(width / height);
-      layout.grow(Math.max(shown, 6));
+    if (!layout || width !== oldW || (!typing && height !== oldH)) {
+      arrange();
       follow = true;
     }
     drawText();
@@ -474,10 +550,10 @@
       const gap = p => Math.max(20, Math.hypot(p.x - other.x, p.y - other.y));
       zoomAt((now.x + other.x) / 2, (now.y + other.y) / 2, gap(now) / gap(was));
     }
-    if (travel > 6) {
+    if (travel > 6 && !follow) { // with every digit in view there is nowhere to go
       cam.x -= (now.x - was.x) / fingers.size / cam.scale;
       cam.y -= (now.y - was.y) / fingers.size / cam.scale;
-      if (fingers.size === 1) { follow = false; goal = null; }
+      if (fingers.size === 1) goal = null;
       wake();
     }
     fingers.set(e.pointerId, now);
@@ -506,10 +582,10 @@
       start = Number(sessionStorage.getItem('number')) || 0;
     } catch {}
     choose(NUMBERS[start] ? start : 0);
-    new ResizeObserver(resize).observe(canvas);
     resize();
+    new ResizeObserver(resize).observe(canvas);
     document.fonts?.load('600 40px "Red Hat Mono"', '0123456789')
-      .then(() => { drawGlyphs(); wake(); }).catch(() => {});
+      .then(() => { drawGlyphs(); arrange(); wake(); }).catch(() => {});
   } catch (error) {
     console.error(error);
     worker?.terminate();

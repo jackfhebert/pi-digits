@@ -99,10 +99,6 @@ void main() {
   vec2 uv = cell - floor(cell);
   float lod = max(0., log2(320. / uScale));
   float cover = textureLod(uGlyphs, vec2((float(d) + uv.x) / 10., uv.y), lod).r;
-  if (i == 0u) { // the decimal point sits in the corner after the first digit
-    float r = distance(uv * vec2(CW, 1.), vec2(.55, .76));
-    cover = max(cover, 1. - smoothstep(.042 - .7 / uScale, .042 + .7 / uScale, r));
-  }
   vec3 dot = lit ? paper : shade(d);
   color = vec4(mix(dot, mix(paper, ink, cover), smoothstep(5., 10., uScale)), 1);
 }`;
@@ -111,6 +107,9 @@ const DOT_VERTEX = COMMON + `
 layout(location = 0) in uint aDigit;
 uniform float uSize;
 void main() {
+  gl_PointSize = 1.;
+  gl_Position = vec4(2, 2, 0, 1); // off screen: this digit is not on the plane
+  if (aDigit < uStart[0]) return;
   int s = 0;
   for (int k = 1; k < uStrips; k++) if (aDigit >= uStart[k]) s = k;
   uint n = aDigit - uStart[s], w = uint(uStrip[s].z);

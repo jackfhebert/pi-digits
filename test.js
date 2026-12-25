@@ -6,7 +6,7 @@ const path = require('node:path');
 const site = path.join(__dirname, 'site');
 const { Digits, Search } = require('./site/search.js');
 globalThis.CELL_W = 0.6;
-const { Layout } = require('./site/layout.js');
+const { Layout, Taper } = require('./site/layout.js');
 const NumberEngine = require('./site/engine.js');
 
 // Machin's formula: slow, but shares no code with the engine.
@@ -86,11 +86,16 @@ async function main() {
   }
   console.log('Search: ok');
 
-  for (const aspect of [0.55, 1, 1.8, 3.5]) {
-    const layout = new Layout(aspect);
+  for (const [w, h] of [[358, 540], [1408, 744], [2528, 1300], [1000, 300]]) {
+    const taper = new Taper(w, h);
+    assert(taper.height < h * 0.75, 'taper leaves too little room');
+    let next = 0;
+    for (const row of taper.rows) { assert.equal(row.start, next); next += row.count; }
+    assert.equal(next, taper.count);
+    const layout = new Layout({ cols: Math.floor(w / 7.2), rows: 10, aspect: w / (h - taper.height), start: next });
     layout.grow(2e8);
     assert(layout.strips.length <= 64, 'too many strips for the graphics code');
-    for (let i = 0; i < 2e8; i = Math.ceil(i * 1.01 + 1)) {
+    for (let i = next; i < 2e8; i = Math.ceil(i * 1.01 + 1)) {
       const { col, row } = layout.place(i);
       assert.equal(layout.digitAt(col, row), i);
     }

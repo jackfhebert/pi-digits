@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Digits of pi</title>
-<meta name="claude:search" content="A web app that computes endless digits live in the browser: pi, e, the square root of 2, the golden ratio, 22/7 and the counting number 0.123456. The view starts close and pulls back as digits stream in, until millions are tiny gray dots on a dark screen. Type a number and every match lights up like stars; click one to zoom in and read it. Pi search, find your birthday in pi.">
+<meta name="claude:search" content="A web app that computes endless digits live in the browser: pi, e, the square root of 2, the golden ratio, 22/7 and the counting number 0.123456. The first digits stay huge at the top and shrink row by row, and millions more stream into a field of tiny gray dots below. Type a number and every match lights up like stars; click one to zoom in and read it. Pi search, find your birthday in pi.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Mono:wght@600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -28,6 +28,7 @@
 </header>
 <main>
   <canvas id="view" aria-label="The digits. Drag to move, scroll or pinch to zoom."></canvas>
+  <div id="taper"></div>
   <p id="near" hidden></p>
   <button id="all" hidden>See all digits</button>
 </main>

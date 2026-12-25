@@ -1,6 +1,6 @@
 # Digits of pi
 
-A web page that computes pi, and five other numbers, live and keeps going. It starts on 3.14159 and pulls back as digits stream in, until millions of them are tiny gray dots. Type a number and every match lights up. Click a match to zoom in and read it.
+A web page that computes pi, and five other numbers, live and keeps going. The first digits stay huge at the top and shrink row by row, so they can be read and learned. Millions more stream into a field of tiny gray dots below. Type a number and every match lights up. Click a match to zoom in and read it.
 
 All the computing happens on the device that has the page open. GitHub only compiles the program.
 
@@ -46,7 +46,7 @@ Then open http://localhost:8000.
 ## How it works
 
 - **Computing:** each batch doubles the number of digits. Pi and e reuse the terms already summed.
-- **Layout:** after the first thousand or so, each digit has a permanent spot. New ones go into strips on the right or the bottom, so matches stay still as the view pulls back.
+- **Layout:** the first few hundred digits have fixed rows at the top. After that, each digit has a permanent spot on a plane below. New ones go into strips on the right or the bottom, so matches stay still as the view pulls back.
 - **Search:** a plain scan, about 5 million digits per frame. Typing another digit only re-checks the matches already found.
 
 ## Does pi contain every number?
