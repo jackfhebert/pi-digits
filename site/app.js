@@ -122,10 +122,31 @@
   // while zoomed in, so there is always something familiar on screen.
   const topSpace = () => (follow ? taper.height : taper.rows[0].line);
 
+  // The nearest spot to (x, y) that leaves no blank space around the digits.
+  function inside(x, y, scale) {
+    const across = layout.cols * CELL_W;
+    const down = Math.ceil((shown - layout.start) / layout.cols);
+    const halfW = (width / 2 - EDGE) / scale;
+    const top = (height / 2 - topSpace()) / scale;       // first row under the big digits
+    const bottom = down - (height / 2 - 72) / scale;     // last row above the button
+    return {
+      x: across < halfW * 2 ? across / 2 : Math.min(across - halfW, Math.max(halfW, x)),
+      y: Math.max(top, Math.min(bottom, y)),
+    };
+  }
+
   // Returns true while still moving.
   function moveCamera(dt) {
     const to = follow ? fitAll() : goal;
-    if (!to) return false;
+    if (!to) {
+      // Zoomed or dragged by hand: ease back if that left a gap.
+      const near = inside(cam.x, cam.y, cam.scale);
+      const off = Math.hypot(near.x - cam.x, near.y - cam.y) * cam.scale;
+      const ease = calm || off < 0.5 ? 0 : Math.exp(-dt * 10);
+      cam.x = near.x + (cam.x - near.x) * ease;
+      cam.y = near.y + (cam.y - near.y) * ease;
+      return ease > 0;
+    }
     const k = calm || !cam.scale ? 0 : Math.exp(-dt * (follow ? 6 : 4));
     const before = cam.scale || to.scale;
     cam.scale = to.scale * (before / to.scale) ** k;
@@ -161,13 +182,9 @@
     const { col, row } = layout.place(search.hit(k));
     const len = search.query.length;
     const scale = Math.min(48, width * 0.5 / (len * CELL_W));
-    // Centre the match under the big digits, without running past the edges.
-    const half = width / 2 / scale - EDGE / scale, across = layout.cols * CELL_W;
-    const middle = (height / 2 - topSpace()) / scale; // from the space's top to the camera
-    const x = (col + len / 2) * CELL_W;
+    // Centre the match in the space under the big digits.
     goal = {
-      x: across < half * 2 ? across / 2 : Math.min(across - half, Math.max(half, x)),
-      y: Math.max(middle, row + 0.5 - topSpace() / 2 / scale),
+      ...inside((col + len / 2) * CELL_W, row + 0.5 - topSpace() / 2 / scale, scale),
       scale,
     };
     wake();
@@ -608,7 +625,11 @@
     fingers.set(e.pointerId, now);
   });
   canvas.addEventListener('pointerup', e => {
-    if (fingers.delete(e.pointerId) && travel <= 6) { const p = spot(e); tap(p.x, p.y); }
+    if (!fingers.delete(e.pointerId)) return;
+    if (travel <= 6) { const p = spot(e); tap(p.x, p.y); return; }
+    // A pinch that barely zoomed was probably an accident, so go back.
+    if (!fingers.size && !follow && !goal && cam.scale < layout.scale * 1.2) overview(true);
+    wake();
   });
   canvas.addEventListener('pointercancel', e => fingers.delete(e.pointerId));
 
