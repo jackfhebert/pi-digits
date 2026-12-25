@@ -39,7 +39,7 @@
     uploaded = 0;
     hitsUp = 0;
     hitsVersion = -1;
-    follow = true;
+    overview(true);
     goal = null;
     cam.scale = 0;
     if (layout) arrange();
@@ -100,7 +100,7 @@
     taper = new Taper(wide, height, advance);
     taperKey = '';
     // The rows below carry on at about the size where the taper stops.
-    layout = new Layout({ width: wide, height: height - taper.height - 12, size: 12, start: taper.count });
+    layout = new Layout({ width: wide, height: height - taper.height - 12, size: taper.rows[taper.rows.length - 1].line * 0.8, start: taper.count });
     layout.fit(shown);
     cam.scale = 0;
   }
@@ -109,6 +109,13 @@
   function fitAll() {
     const { scale } = layout;
     return { x: layout.cols * CELL_W / 2, y: (height / 2 - taper.height) / scale, scale };
+  }
+
+  // Switch between seeing every digit and being zoomed in. The small rows of the
+  // taper are hidden while zoomed in, so then the plane takes over those digits.
+  function overview(on) {
+    follow = on;
+    if (layout) layout.start = on ? taper.count : taper.readable;
   }
 
   // How much of the top the big digits use: all their rows, or just the first
@@ -137,22 +144,22 @@
   function zoomAt(px, py, factor) {
     const all = fitAll().scale;
     const scale = Math.min(Math.max(200, all), cam.scale * factor);
-    if (scale <= all) { follow = true; goal = null; wake(); return; }
+    if (scale <= all) { overview(true); goal = null; wake(); return; }
     const dx = px - width / 2, dy = py - height / 2;
     cam.x += dx / cam.scale - dx / scale;
     cam.y += dy / cam.scale - dy / scale;
     cam.scale = scale;
-    follow = false;
+    overview(false);
     goal = null;
     wake();
   }
 
   function select(k) {
     selected = k;
-    if (search.hit(k) < taper.count) { follow = true; goal = null; wake(); return; } // already big
+    if (search.hit(k) < taper.readable) { overview(true); goal = null; wake(); return; } // already big
+    overview(false); // first, because it decides where digits sit
     const { col, row } = layout.place(search.hit(k));
     const len = search.query.length;
-    follow = false;
     const scale = Math.min(48, width * 0.5 / (len * CELL_W));
     // Centre the match under the big digits, without running past the edges.
     const half = width / 2 / scale - EDGE / scale, across = layout.cols * CELL_W;
@@ -381,7 +388,6 @@
   function drawTaper() {
     $('taper').classList.toggle('zoomed', !follow);
     $('taper').style.height = topSpace() + 'px';
-    $('all').style.top = topSpace() + 12 + 'px';
     const len = search.query.length, end = Math.min(shown, taper.count);
     const chosen = selected < 0 ? -1 : search.hit(selected);
     const key = [end, Math.min(shown, taper.count + len), search.version, chosen].join();
@@ -398,6 +404,9 @@
       const row = document.createElement('div');
       row.style.fontSize = t.font + 'px';
       row.style.lineHeight = t.line + 'px';
+      // Fade from the text color to a softer gray as the rows get tiny.
+      const fade = Math.min(1, Math.max(0, (18 - t.font) / 14));
+      row.style.color = `color-mix(in srgb, var(--soft) ${Math.round(fade * 100)}%, var(--ink))`;
       const stop = Math.min(end, t.start + t.count);
       for (let i = t.start; i < stop;) {
         let j = i + 1;
@@ -536,7 +545,7 @@
     const typing = touch && document.activeElement === $('q');
     if (!layout || width !== oldW || (!typing && height !== oldH)) {
       arrange();
-      follow = true;
+      overview(true);
     }
     drawText();
     wake();
@@ -551,7 +560,7 @@
     steady = false;
     selected = -1;
     pulses = [];
-    follow = true;
+    overview(true);
     goal = null;
     try { sessionStorage.setItem('q', text); } catch {}
     drawText();
@@ -560,7 +569,7 @@
   $('q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(setQuery, 120); });
   $('find').addEventListener('submit', e => { e.preventDefault(); clearTimeout(typing); setQuery(); step(1); });
   $('prev').addEventListener('click', () => step(-1));
-  $('all').addEventListener('click', () => { follow = true; goal = null; selected = -1; wake(); });
+  $('all').addEventListener('click', () => { overview(true); goal = null; selected = -1; wake(); });
 
   canvas.addEventListener('wheel', e => {
     e.preventDefault();

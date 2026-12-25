@@ -86,7 +86,7 @@ mark.cur { box-shadow: inset 0 0 0 .05em #fff }
 #near {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  bottom: 64px; /* above the See all button */
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% - 32px);
@@ -99,7 +99,7 @@ mark.cur { box-shadow: inset 0 0 0 .05em #fff }
 }
 #near small { display: block; font: 600 14px "Red Hat Display", system-ui, sans-serif; color: var(--soft) }
 #near b { color: var(--hit) }
-#all { position: absolute; right: 12px; padding: 0 16px }
+#all { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 0 16px; white-space: nowrap }
 
 @media (min-width: 760px) {
   header { grid-template-columns: 380px minmax(0, 1fr); column-gap: 28px; align-items: center }
@@ -111,4 +111,6 @@ mark.cur { box-shadow: inset 0 0 0 .05em #fff }
   #status { margin: 0; min-height: 0 }
   #main { display: inline; margin-right: 12px; font-size: 22px }
   #detail { font-size: 16px }
+  #near { bottom: 16px }
+  #all { left: auto; right: 16px; bottom: 16px; transform: none }
 }

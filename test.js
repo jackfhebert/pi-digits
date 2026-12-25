@@ -95,7 +95,7 @@ async function main() {
     let next = 0;
     for (const row of taper.rows) { assert.equal(row.start, next); next += row.count; }
     assert.equal(next, taper.count);
-    const layout = new Layout({ width: w, height: h - taper.height, size: 12, start: next });
+    const layout = new Layout({ width: w, height: h - taper.height, size: 4, start: next });
     layout.fit(2e8);
     assert(layout.place(2e8 - 1).row * layout.scale < h, 'digits run off the screen');
     for (let i = next; i < 2e8; i = Math.ceil(i * 1.01 + 1)) {
