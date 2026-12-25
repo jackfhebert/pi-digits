@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds site/pi.js and site/pi.wasm.
+# Builds site/engine.js and site/engine.wasm.
 # Needs Ubuntu 24.04 with: sudo apt-get install emscripten dpkg-dev xz-utils
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -23,8 +23,8 @@ if [ ! -f gmp/.libs/libgmp.a ]; then
   cd ..
 fi
 
-emcc -O3 ../pi.c gmp/.libs/libgmp.a -Igmp -o ../../site/pi.js \
+emcc -O3 ../numbers.c gmp/.libs/libgmp.a -Igmp -o ../../site/engine.js \
   -s ALLOW_MEMORY_GROWTH=1 -s MAXIMUM_MEMORY=4GB -s INITIAL_MEMORY=16MB \
-  -s MODULARIZE=1 -s EXPORT_NAME=PiEngine -s ENVIRONMENT=web,worker,node \
-  -s EXPORTED_FUNCTIONS=_pi_digits -s EXPORTED_RUNTIME_METHODS=HEAPU8
-ls -l ../../site/pi.js ../../site/pi.wasm
+  -s MODULARIZE=1 -s EXPORT_NAME=NumberEngine -s ENVIRONMENT=web,worker,node \
+  -s EXPORTED_FUNCTIONS=_number_digits -s EXPORTED_RUNTIME_METHODS=HEAPU8
+ls -l ../../site/engine.js ../../site/engine.wasm

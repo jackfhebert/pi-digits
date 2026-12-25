@@ -7,7 +7,7 @@ const site = path.join(__dirname, 'site');
 const { Digits, Search } = require('./site/search.js');
 globalThis.CELL_W = 0.6;
 const { Layout } = require('./site/layout.js');
-const PiEngine = require('./site/pi.js');
+const NumberEngine = require('./site/engine.js');
 
 // Machin's formula: slow, but shares no code with the engine.
 function machin(places) {
@@ -23,9 +23,9 @@ function machin(places) {
   return (4n * (4n * arctanInverse(5n) - arctanInverse(239n))).toString().slice(0, places + 1);
 }
 
-const load = () => PiEngine({ wasmBinary: fs.readFileSync(path.join(site, 'pi.wasm')) });
-const compute = (engine, places) => {
-  const at = engine._pi_digits(places) >>> 0;
+const load = () => NumberEngine({ wasmBinary: fs.readFileSync(path.join(site, 'engine.wasm')) });
+const compute = (engine, places, which = 0) => {
+  const at = engine._number_digits(which, places) >>> 0;
   return Buffer.from(engine.HEAPU8.subarray(at, at + places + 1)).toString();
 };
 
@@ -43,7 +43,30 @@ async function main() {
   assert.equal(pi.slice(0, 10001), machin(10000), 'disagrees with Machin');
   assert.equal(pi.indexOf('999999'), 762, 'six 9s start at digit 762');
   assert.equal(pi.slice(-10), '5779458151', 'published last digits of the first million');
-  console.log('Digits: ok');
+  console.log('Pi: ok');
+
+  // The other numbers, each checked by a simpler route, in two batches.
+  const n = 50000, one = 10n ** BigInt(n);
+  const got = [];
+  for (let which = 1; which <= 5; which++) {
+    const engine = await load();
+    const early = compute(engine, n / 2, which);
+    got[which] = compute(engine, n, which);
+    assert.equal(got[which].length, n + 1);
+    assert(got[which].startsWith(early), `number ${which}: batches disagree`);
+  }
+  let term = one * 10n ** 10n, e = 0n;
+  for (let k = 1n; term; k++) { e += term; term /= k; }
+  assert.equal(got[1], (e / 10n ** 10n).toString(), 'e');
+  const isRoot = (r, square) => r * r <= square && (r + 1n) ** 2n > square;
+  assert(isRoot(BigInt(got[2]), 2n * one * one), 'square root of 2');
+  const twice = 2n * BigInt(got[3]) - one; // sqrt 5, give or take one rounding
+  assert(isRoot(twice, 5n * one * one) || isRoot(twice + 1n, 5n * one * one), 'golden ratio');
+  assert.equal(got[4], (22n * one / 7n).toString(), '22/7');
+  let count = '0';
+  for (let k = 1; count.length <= n; k++) count += k;
+  assert.equal(got[5], count.slice(0, n + 1), 'counting number');
+  console.log('Other numbers: ok');
 
   const digits = new Digits(), search = new Search(digits);
   digits.add(Uint8Array.from(pi, Number));

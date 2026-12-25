@@ -1,5 +1,5 @@
 // Stores the digits and finds a query in them, a slice at a time so that the
-// page never freezes. Digit i is decimal place i, and digit 0 is the 3.
+// page never freezes. Digit i is decimal place i, and digit 0 is the whole part.
 'use strict';
 
 const PAGE = 1 << 24;  // digits per page of storage

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Digits of pi</title>
-<meta name="claude:search" content="A web app that computes digits of pi live in the browser and keeps going. The view starts on 3.14159 and pulls back as digits stream in, until millions are tiny gray dots on a dark screen. Type a number and every match lights up like stars; click one to zoom in and read it. Pi search, find your birthday in pi.">
+<meta name="claude:search" content="A web app that computes endless digits live in the browser: pi, e, the square root of 2, the golden ratio, 22/7 and the counting number 0.123456. The view starts close and pulls back as digits stream in, until millions are tiny gray dots on a dark screen. Type a number and every match lights up like stars; click one to zoom in and read it. Pi search, find your birthday in pi.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Mono:wght@600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -11,24 +11,30 @@
 </head>
 <body>
 <header>
-  <h1>Digits of pi</h1>
-  <p id="count">Starting…</p>
-  <form id="find">
-    <input id="q" type="text" inputmode="numeric" maxlength="20" autocomplete="off"
-           placeholder="Search for a number" aria-label="Search for a number in pi">
-    <button type="button" id="prev" aria-label="Previous match" disabled>←</button>
-    <button type="submit" id="next" aria-label="Next match" disabled>→</button>
-  </form>
-  <p id="status" role="status"></p>
+  <div class="top">
+    <h1 id="title">Digits of pi</h1>
+    <div id="numbers" role="group" aria-label="Choose a number"></div>
+    <p id="count">Starting…</p>
+  </div>
+  <div class="bottom">
+    <form id="find">
+      <input id="q" type="text" inputmode="numeric" maxlength="20" autocomplete="off"
+             placeholder="Search for a number" aria-label="Search for a number in the digits">
+      <button type="button" id="prev" aria-label="Previous match" disabled>←</button>
+      <button type="submit" id="next" aria-label="Next match" disabled>→</button>
+    </form>
+    <p id="status" role="status"></p>
+  </div>
 </header>
 <main>
-  <canvas id="view" aria-label="The digits of pi. Drag to move, scroll or pinch to zoom."></canvas>
+  <canvas id="view" aria-label="The digits. Drag to move, scroll or pinch to zoom."></canvas>
   <p id="near" hidden></p>
   <button id="all" hidden>See all digits</button>
 </main>
 <script src="shaders.js"></script>
 <script src="layout.js"></script>
 <script src="search.js"></script>
+<script src="numbers.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

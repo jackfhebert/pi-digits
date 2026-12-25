@@ -20,18 +20,16 @@ body {
   font: 600 16px/1.35 "Red Hat Display", system-ui, sans-serif;
 }
 
-header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px 16px;
-  padding: 10px 16px;
-  background: var(--bar);
-}
+header { display: grid; gap: 8px; padding: 10px 16px; background: var(--bar) }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px }
 h1 { margin: 0; font-size: 22px; font-weight: 800; white-space: nowrap }
-#count { margin: 0; text-align: right; font-size: 18px; font-variant-numeric: tabular-nums }
-#find { grid-column: 1 / -1; display: flex; gap: 8px }
-#status { grid-column: 1 / -1; margin: 0; min-height: 2.7em; font-size: 15px; color: var(--soft) }
+#count { margin: 0 0 0 auto; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap }
+#numbers { order: 1; flex: 1 0 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px }
+#numbers button { min-width: 0; padding: 0 4px; font-size: 18px; white-space: nowrap }
+#numbers button[aria-pressed=true] { background: var(--ink); color: #221a20 }
+.bottom { display: grid; gap: 8px }
+#find { display: flex; gap: 8px }
+#status { margin: 0; min-height: 2.7em; font-size: 15px; color: var(--soft) }
 
 input, button { font: inherit; border: 0; border-radius: 8px; min-height: 44px }
 input {
@@ -68,8 +66,10 @@ canvas:active { cursor: grabbing }
 #all { position: absolute; top: 12px; right: 12px; padding: 0 16px }
 
 @media (min-width: 760px) {
-  header { grid-template-columns: auto minmax(0, 420px) minmax(0, 1fr) auto; gap: 24px; padding-inline: 20px }
-  #find { grid-column: 2; grid-row: 1 }
-  #status { grid-column: 3; grid-row: 1; min-height: 0 }
-  #count { grid-column: 4; font-size: 22px }
+  header { padding-inline: 20px }
+  h1 { min-width: 180px }
+  #numbers { order: 0; flex: 0 0 auto; grid-template-columns: repeat(6, 68px) }
+  #count { font-size: 22px }
+  .bottom { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: center; gap: 20px }
+  #status { min-height: 0; font-size: 16px }
 }

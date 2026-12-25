@@ -99,7 +99,7 @@ void main() {
   vec2 uv = cell - floor(cell);
   float lod = max(0., log2(320. / uScale));
   float cover = textureLod(uGlyphs, vec2((float(d) + uv.x) / 10., uv.y), lod).r;
-  if (i == 0u) { // the decimal point sits in the corner after the 3
+  if (i == 0u) { // the decimal point sits in the corner after the first digit
     float r = distance(uv * vec2(CW, 1.), vec2(.55, .76));
     cover = max(cover, 1. - smoothstep(.042 - .7 / uScale, .042 + .7 / uScale, r));
   }

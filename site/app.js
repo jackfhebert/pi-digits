@@ -3,7 +3,6 @@
 {
   const $ = id => document.getElementById(id);
   const canvas = $('view');
-  const fmt = n => n.toLocaleString('en-US');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch = matchMedia('(pointer: coarse)').matches;
 
@@ -12,27 +11,71 @@
   const LIMIT = touch ? 32e6 : 200e6;
   const HIT = [0.25, 1, 0.82], WHITE = [1, 1, 1];
 
-  const digits = new Digits();
-  const search = new Search(digits);
+  let which = 0;           // index into NUMBERS
+  let digits, search, worker;
   let shown = 0;           // digits that have streamed onto the page
   let ended = '';          // why computing stopped, once it has
   let batch = { at: 0, ms: 0 };
+  let asked = false;       // waiting for a batch from the worker
+  let owed = 1;            // fraction of a digit carried between frames
   let selected = -1;       // which match is selected
   let pulses = [];         // new matches to ring for a moment
 
-  const worker = new Worker('worker.js');
-  worker.onmessage = ({ data }) => {
-    if (data.end) {
-      ended = data.end;
-      if (data.detail) console.warn(data.detail);
-    } else {
-      digits.add(data.digits);
-      batch = { at: performance.now(), ms: data.ms };
-    }
+  // Start computing a number from its first digit.
+  function choose(n) {
+    which = n;
+    worker?.terminate();
+    digits = new Digits();
+    search = new Search(digits);
+    shown = 0;
+    owed = 1;
+    ended = '';
+    asked = false;
+    selected = -1;
+    pulses = [];
+    uploaded = 0;
+    hitsUp = 0;
+    hitsVersion = -1;
+    follow = true;
+    goal = null;
+    cam.scale = 0;
+    if (layout) { layout = new Layout(width / height); layout.grow(6); }
+
+    const mine = worker = new Worker('worker.js');
+    worker.onmessage = ({ data }) => {
+      if (worker !== mine) return;
+      asked = false;
+      if (data.end) {
+        ended = data.end;
+        if (data.detail) console.warn(data.detail);
+      } else {
+        digits.add(data.digits);
+        batch = { at: performance.now(), ms: data.ms };
+        askForMore();
+      }
+      wake();
+    };
+    worker.onerror = () => {
+      if (worker !== mine) return;
+      ended = digits.length ? 'memory' : 'failed';
+      wake();
+    };
+    askForMore();
+
+    $('title').textContent = NUMBERS[n].title;
+    [...$('numbers').children].forEach((b, k) => b.setAttribute('aria-pressed', k === n));
+    try { sessionStorage.setItem('number', n); } catch {}
+    setQuery();
+    drawText();
     wake();
-  };
-  worker.onerror = () => { ended = digits.length ? 'memory' : 'failed'; wake(); };
-  worker.postMessage({ limit: LIMIT });
+  }
+
+  // Stay ahead of the screen, but not so far that memory fills up unseen.
+  function askForMore() {
+    if (asked || ended || digits.length > shown * 4 + 5000) return;
+    asked = true;
+    worker.postMessage({ which, limit: LIMIT });
+  }
 
   // ---- Camera -------------------------------------------------------------
   // x and y are the plane position at the middle of the view. scale is in CSS
@@ -252,7 +295,7 @@
   // Rare matches get bigger dots. Very common ones get single pixels.
   function dotSize() {
     const n = search.count;
-    return n < 3000 ? 5 * dpr : n < 30000 ? 3 * dpr : n < 300000 ? 2 : 1;
+    return n < 50 ? 9 * dpr : n < 3000 ? 5 * dpr : n < 30000 ? 3 * dpr : n < 300000 ? 2 : 1;
   }
 
   function draw(now) {
@@ -289,33 +332,17 @@
   }
 
   // ---- Words --------------------------------------------------------------
-  function chance(x) {
-    if (x >= 10) return 'about ' + fmt(Math.round(x));
-    if (x >= 1) return 'about ' + x.toFixed(1).replace('.0', '');
-    return 'less than 1';
-  }
-
   function statusText() {
-    const q = search.query, places = Math.max(0, shown - 1);
-    const finished = ended && shown === digits.length;
     if (ended === 'failed') return 'This browser could not start the calculation. Try updating it.';
-    if (!q) {
-      return finished ? `This device made it to ${fmt(places)} digits.`
-        : 'Type a birthday or any number to find it in pi.';
-    }
-    if (search.count) {
-      const which = selected >= 0 ? `Match ${fmt(selected + 1)} of ${fmt(search.count)}. `
-        : `${fmt(search.count)} ${search.count === 1 ? 'match' : 'matches'}. `;
-      return which + `Pure chance would give ${chance(places / 10 ** q.length)}.`;
-    }
-    const odds = `On average it takes ${fmt(10 ** q.length)} digits to find one.`;
-    return finished ? `No ${q} in ${fmt(places)} digits. ${odds}`
-      : `No ${q} yet, still looking. ${odds}`;
+    return describe({
+      number: NUMBERS[which], query: search.query, count: search.count, selected,
+      places: Math.max(0, shown - 1), finished: Boolean(ended) && shown === digits.length,
+    });
   }
 
   function drawText() {
     const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-    set($('count'), shown ? fmt(Math.max(0, shown - 1)) + ' digits' : 'Starting…');
+    set($('count'), shown ? comma(Math.max(0, shown - 1)) + ' digits' : 'Starting…');
     set($('status'), statusText());
     $('prev').disabled = $('next').disabled = !search.count;
     $('all').hidden = follow;
@@ -327,7 +354,7 @@
       if ($('near').dataset.key !== key) {
         $('near').dataset.key = key;
         const where = document.createElement('small');
-        where.textContent = i ? `Starts at digit ${fmt(i)} after the point` : 'Right at the start';
+        where.textContent = i ? `Starts at digit ${comma(i)} after the point` : 'Right at the start';
         const found = document.createElement('b');
         found.textContent = digits.text(i, end);
         $('near').replaceChildren(where, (from ? '…' : '') + digits.text(from, i), found,
@@ -348,7 +375,7 @@
   function stream(now, dt) {
     const waiting = digits.length - shown;
     if (!waiting) return;
-    const pace = 10 + shown * 0.6;
+    const pace = Math.min(1e6, 10 + shown * 0.6);
     const expected = ended ? 20 : batch.ms * 2.5 / 1000;
     const left = Math.max(0.5, expected * 0.05, expected - (now - batch.at) / 1000);
     const speed = calm ? Infinity : Math.min(pace, waiting / left);
@@ -359,13 +386,13 @@
     shown += add;
     layout.grow(shown);
   }
-  let owed = 1;
 
   function frame(now) {
     queued = false;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     stream(now, dt);
+    askForMore();
     const count = search.count, live = search.caughtUp;
     search.caughtUp = search.scan(shown, 5e6);
     if (live && !calm && search.count - count <= 5) {
@@ -374,7 +401,7 @@
     }
     pulses = pulses.filter(p => now - p.at < 1500).slice(-12);
     const moving = moveCamera(dt);
-    if (shown) draw(now);
+    draw(now);
     const busy = shown < digits.length || moving || !search.caughtUp || pulses.length > 0;
     if (!busy || now - lastText > 100) { drawText(); lastText = now; }
     if (busy) wake();
@@ -465,15 +492,27 @@
 
   try {
     startGraphics();
+    NUMBERS.forEach((number, n) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = number.label;
+      b.setAttribute('aria-label', number.title);
+      b.addEventListener('click', () => { if (n !== which) choose(n); });
+      $('numbers').append(b);
+    });
+    let start = 0;
+    try {
+      $('q').value = sessionStorage.getItem('q') || '';
+      start = Number(sessionStorage.getItem('number')) || 0;
+    } catch {}
+    choose(NUMBERS[start] ? start : 0);
     new ResizeObserver(resize).observe(canvas);
     resize();
     document.fonts?.load('600 40px "Red Hat Mono"', '0123456789')
       .then(() => { drawGlyphs(); wake(); }).catch(() => {});
-    try { $('q').value = sessionStorage.getItem('q') || ''; } catch {}
-    setQuery();
   } catch (error) {
     console.error(error);
-    worker.terminate();
+    worker?.terminate();
     $('count').textContent = '';
     $('status').textContent = 'This page needs WebGL 2, which this browser does not offer.';
   }
